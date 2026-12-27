@@ -1,6 +1,7 @@
 
 from flask import Flask,render_template,request,redirect, session, flash
-from database import connection,cursor
+import database
+from database import connection,cursor, get_db_connection
 from werkzeug.security import generate_password_hash, check_password_hash
 from dotenv import load_dotenv
 
@@ -10,6 +11,23 @@ load_dotenv()
 
 app = Flask(__name__)
 app.secret_key = os.getenv("SECRET_KEY")
+
+
+@app.before_request
+def ensure_db_connection():
+    """Reconnect if the MySQL host dropped the idle connection.
+
+    Without this, a dropped connection crashes the worker with
+    'Lost connection to MySQL server during query' (error 2013).
+    """
+    global connection, cursor
+    try:
+        connection.ping(reconnect=True, attempts=3, delay=1)
+    except Exception:
+        connection = get_db_connection()
+        database.connection = connection
+    cursor = connection.cursor()
+    database.cursor = cursor
 
 @app.route("/")
 def home():
